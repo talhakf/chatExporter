@@ -37,7 +37,7 @@ Pick a format and which messages you want, then press **Export**. You can close 
 
 | | |
 |---|---|
-| Format | Like Discord (HTML), text, JSON with Discord's own data, or CSV for spreadsheets |
+| Format | HTML that looks like Discord, text, JSON with Discord's own data, or CSV for spreadsheets |
 | Messages | All, the last day, week or month, the newest N, between two dates, or from one message on |
 | Pictures, videos and files | In a folder next to the page, inside the page as one file, or only linked. Discord's links stop working after about a day. |
 | Theme | Light, Ash, Dark or Onyx. The page can switch later. |

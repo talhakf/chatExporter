@@ -77,7 +77,7 @@ words! {
     nothing_here: "There are no messages to export here." | "Hier gibt es keine Nachrichten zum Exportieren.",
 
     format: "Format" | "Format",
-    format_html: "Like Discord" | "Wie Discord",
+    format_html: "HTML" | "HTML",
     format_text: "Text" | "Text",
     range: "Messages" | "Nachrichten",
     everything: "All messages" | "Alle Nachrichten",
