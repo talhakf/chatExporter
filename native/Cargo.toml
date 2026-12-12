@@ -1,0 +1,13 @@
+[package]
+name = "file-writer"
+description = "Saves transcripts to disk for the Chat Exporter plugin, which can't write files itself"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
