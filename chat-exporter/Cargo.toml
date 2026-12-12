@@ -1,0 +1,19 @@
+[package]
+name = "chat-exporter"
+description = "Saves Discord chats as files that look like Discord"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sunbird-sdk.workspace = true
+transcript.workspace = true
+
+[lints]
+workspace = true
