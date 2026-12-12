@@ -78,7 +78,7 @@ pub fn begin(named: &str, stem: &str, extension: &str) -> Result<String, String>
     for copy in 1..10_000 {
         let name = if copy == 1 { stem.clone() } else { format!("{stem} ({copy})") };
         let path = root.join(format!("{name}.{extension}"));
-        if files_of(&path).exists() {
+        if extension == "html" && files_of(&path).exists() {
             continue;
         }
         match OpenOptions::new().write(true).create_new(true).open(&path) {
