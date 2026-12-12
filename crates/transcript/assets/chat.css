@@ -7,6 +7,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 a{color:var(--text-link);text-decoration:none}
 a:hover{text-decoration:underline}
 .i{width:1em;height:1em;fill:currentColor;flex:none;display:block}
+/* Not loaded yet: without this the browser frames the gap. */
+img[data-m]{visibility:hidden}
 body>svg{position:absolute;width:0;height:0;overflow:hidden}
 :focus-visible{outline:2px solid var(--text-link);outline-offset:2px}
 ::-webkit-scrollbar{width:16px;height:16px}
@@ -77,7 +79,7 @@ body>svg{position:absolute;width:0;height:0;overflow:hidden}
 .msg>.deco{left:12px;width:48px;height:48px;margin-top:calc(0px - .125rem);border-radius:0;pointer-events:none}
 .head{position:relative;margin:0;min-height:1.375rem;font-size:1rem;font-weight:400;line-height:1.375rem;color:var(--text-muted);white-space:break-spaces}
 .name{color:var(--text-strong);font-weight:500;overflow-wrap:anywhere}
-.name.grad{background:linear-gradient(to right,var(--g));background-size:100px auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.name.grad:hover,.msg:hover .head .name.grad{background:linear-gradient(to right,var(--g));background-size:100px auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 :is(.nf3,.nf4,.nf6,.nf7,.nf8,.nf10,.nf12,.nf13,.nf14,.nf15,.nf16,.nf17){font-synthesis:none}
 .nf3{font-family:Sakura,"gg sans",Arial,sans-serif;letter-spacing:.04em}
 .nf4{font-family:Jellybean,"gg sans",Arial,sans-serif}
@@ -91,15 +93,15 @@ body>svg{position:absolute;width:0;height:0;overflow:hidden}
 .nf15{font-family:Headbang,"gg sans",Arial,sans-serif}
 .nf16{font-family:Journal,"gg sans",Arial,sans-serif}
 .nf17{font-family:Pricedown,"gg sans",Arial,sans-serif}
-[data-theme=light] .name.grad{filter:brightness(.85)}
+[data-theme=light] :is(.name.grad:hover,.msg:hover .head .name.grad){filter:brightness(.85)}
 .role-icon{width:20px;height:20px;margin-left:.25rem;position:relative;top:1px;vertical-align:top;object-fit:contain}
-.clan{display:inline-flex;align-items:center;height:16px;margin:-2px 0 0 6px;padding:0 4px;border-radius:4px;background:var(--background-mod-strong);color:var(--text-default);font-size:.72rem;line-height:16px;font-weight:600;vertical-align:middle;user-select:none}
+.clan{display:inline-flex;align-items:center;height:16px;margin:-2px 0 0 4px;padding:0 4px;border-radius:4px;background:var(--background-mod-strong);color:var(--text-default);font-size:.72rem;line-height:16px;font-weight:600;vertical-align:middle;user-select:none}
 .clan img{width:14px;height:14px;margin-right:2px}
 .tag{display:inline-flex;align-items:center;flex:none;position:relative;top:.1rem;height:.9375rem;margin:.2em 0 0 .25rem;padding:0 .275rem;border-radius:4px;background:var(--background-brand);color:#fff;font-size:.8rem;line-height:.9375rem;font-weight:600;text-transform:uppercase;vertical-align:top;user-select:none}
 .head .tag{margin-top:.125rem}
 .tag .i{width:1rem;height:1rem;margin:-.02rem 0 0 -.2rem}
 .tag.op{border-radius:8px;background:var(--brand-260);color:var(--brand-560)}
-.ts{display:inline-block;height:1.25rem;margin-left:.5rem;color:var(--chat-text-muted);font-size:.75rem;line-height:1.375rem;font-weight:500;vertical-align:baseline}
+.ts{display:inline-block;height:1.25rem;margin-left:.25rem;color:var(--chat-text-muted);font-size:.75rem;line-height:1.375rem;font-weight:500;vertical-align:baseline}
 .ts.alt{position:absolute;left:0;width:56px;height:1.375rem;margin:0;font-size:.6875rem;text-align:right;color:var(--text-muted);opacity:0;user-select:none}
 .msg:hover>.ts.alt{opacity:1}
 .edited{font-size:.625rem;line-height:1;color:var(--text-muted);user-select:none}
@@ -111,7 +113,7 @@ body>svg{position:absolute;width:0;height:0;overflow:hidden}
 .mini{flex:none;width:16px;height:16px;margin-right:.25rem;border-radius:50%;object-fit:cover}
 .mini.gone{display:grid;place-items:center;background:var(--background-base-lowest)}
 .mini.gone .i{width:10.8px;height:7.2px}
-.re .name,.re .clan{flex:none;margin-right:.25rem;opacity:.64}
+.re .name,.re .clan{flex:none;margin-left:0;margin-right:.25rem;opacity:.64}
 .re .tag{top:0;margin:0 .25rem 0 0}
 .re .said{display:flex;align-items:center;min-width:0;color:inherit;text-decoration:none}
 .re .said:hover{color:var(--text-strong)}

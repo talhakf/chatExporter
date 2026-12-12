@@ -21,20 +21,32 @@ const blob = id => {
   return blobs.get(id);
 };
 const load = node => { if (node.dataset.m) { node.src = blob(node.dataset.m); delete node.dataset.m; } };
-const near = new IntersectionObserver(seen => seen.forEach(one => {
-  if (one.isIntersecting) { near.unobserve(one.target); load(one.target); }
-}), { rootMargin: '1200px' });
-$$('[data-m]').forEach(node => node.tagName === 'AUDIO' ? node.closest('[data-player]').addEventListener('pointerenter', () => load(node), { once: true }) : near.observe(node));
+
+/* Calls back once something comes near the screen. Each chat scrolls by itself, and only an
+   observer of that scroller sees past its edge. */
+const soon = (margin, then) => {
+  const seers = new Map();
+  return node => {
+    const root = node.closest('.scroll');
+    if (!seers.has(root)) {
+      const seer = new IntersectionObserver(seen => seen.forEach(({ isIntersecting, target }) => {
+        if (isIntersecting) { seer.unobserve(target); then(target); }
+      }), { root, rootMargin: margin });
+      seers.set(root, seer);
+    }
+    seers.get(root).observe(node);
+  };
+};
+const near = soon('1200px', load);
+$$('[data-m]').forEach(node => node.tagName === 'AUDIO' ? node.closest('[data-player]').addEventListener('pointerenter', () => load(node), { once: true }) : near(node));
 
 /* Code */
 if (window.hljs) {
-  const paint = new IntersectionObserver(seen => seen.forEach(({ isIntersecting, target }) => {
-    if (!isIntersecting) return;
-    paint.unobserve(target);
-    const lang = target.dataset.lang;
-    if (hljs.getLanguage(lang)) target.innerHTML = hljs.highlight(target.textContent, { language: lang, ignoreIllegals: true }).value;
-  }), { rootMargin: '600px' });
-  $$('code[data-lang]').forEach(node => paint.observe(node));
+  const paint = soon('600px', node => {
+    const lang = node.dataset.lang;
+    if (hljs.getLanguage(lang)) node.innerHTML = hljs.highlight(node.textContent, { language: lang, ignoreIllegals: true }).value;
+  });
+  $$('code[data-lang]').forEach(paint);
 }
 
 /* Jumps */

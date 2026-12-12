@@ -289,7 +289,7 @@ impl Page<'_> {
             match (second, third) {
                 (Some(second), third) => {
                     let third = third.map_or_else(String::new, |third| format!("{},", hex(third)));
-                    put!(self.out, " grad\" style=\"--g:{first},{},{third}{first}\"", hex(second));
+                    put!(self.out, " grad\" style=\"color:{first};--g:{first},{},{third}{first}\"", hex(second));
                 }
                 _ => put!(self.out, "\" style=\"color:{first}\""),
             }
