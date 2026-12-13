@@ -26,7 +26,8 @@ use crate::words::Words as _;
 
 #[derive(Clone, Copy, sunbird_sdk::Tag)]
 pub enum Hook {
-    Header,
+    /// The buttons that export the chat on screen.
+    Here,
     Channel,
     Message,
     Command,
@@ -51,7 +52,7 @@ pub enum Hook {
 
 /// What the plugin holds. Dropping any of it takes it back down.
 struct Held {
-    header: Option<(Node, Mounted)>,
+    buttons: Vec<(Node, Mounted)>,
     _rows: Vec<Action>,
     _command: Option<Command>,
 }
@@ -60,7 +61,7 @@ thread_local! {
     static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
 }
 
-fn header() -> Option<(Node, Mounted)> {
+fn button(slot: Slot) -> Option<(Node, Mounted)> {
     let button = Button {
         label: words::lang().export_chat().to_owned(),
         icon: Some(Icon::Mana("Download".to_owned())),
@@ -68,9 +69,16 @@ fn header() -> Option<(Node, Mounted)> {
         active: false,
         disabled: false,
     };
-    let node = Node::create(Hook::Header.into(), &Component::Button(button)).ok()?;
-    let mounted = mount(Slot::HeaderActions.name(), &node).ok()?;
+    let node = Node::create(Hook::Here.into(), &Component::Button(button)).ok()?;
+    let mounted = mount(slot.name(), &node).ok()?;
     Some((node, mounted))
+}
+
+fn buttons() -> Vec<(Node, Mounted)> {
+    let settings = Settings::load();
+    // Discord draws no toolbar over a voice channel, so its chat only has room in the message box.
+    let wanted = [(settings.button, Slot::HeaderActions), (settings.in_box, Slot::ComposerActions)];
+    wanted.into_iter().filter_map(|(on, slot)| on.then(|| button(slot)).flatten()).collect()
 }
 
 fn row(label: &str) -> MessageAction {
@@ -93,7 +101,7 @@ fn put_up() {
         add_message_action(Hook::Message.into(), &row(lang.export_from_here())),
     ];
     HELD.set(Some(Held {
-        header: Settings::load().button.then(header).flatten(),
+        buttons: buttons(),
         _rows: rows.into_iter().flatten().collect(),
         _command: declare(Hook::Command.into(), "export", lang.command_about(), None, &[]).ok(),
     }));
@@ -126,9 +134,9 @@ impl Plugin for ChatExporter {
                 words::refresh().await;
                 put_up();
             }
-            choice::BUTTON => HELD.with_borrow_mut(|held| {
+            choice::BUTTON | choice::BOX => HELD.with_borrow_mut(|held| {
                 if let Some(held) = held {
-                    held.header = Settings::load().button.then(header).flatten();
+                    held.buttons = buttons();
                 }
             }),
             _ => {}
@@ -136,7 +144,7 @@ impl Plugin for ChatExporter {
     }
 
     async fn ui_event(tag: Hook, event: Event, place: Place) {
-        if matches!(tag, Hook::Header) {
+        if matches!(tag, Hook::Here) {
             if matches!(event, Event::Press) {
                 dialog::open(place.channel, None).await;
             }

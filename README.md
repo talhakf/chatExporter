@@ -26,7 +26,7 @@ The page follows Discord's Light, Ash, Dark and Onyx themes, has a search field,
 
 Any of these opens the export window:
 
-- the download button at the top of a chat
+- the download button at the top of a chat, or the one next to the message box (the chat in a voice channel only has that one)
 - **Export Chat** in a channel's right-click menu
 - **Export From Here** in a message's menu, to start at that message
 - `/export`
@@ -43,7 +43,7 @@ Pick a format and which messages you want, then press **Export**. You can close 
 | Theme | Light, Ash, Dark or Onyx. The page can switch later. |
 | Threads | With or without them |
 
-Settings → Sunbird → Chat Exporter has the rest: where to save, the largest file to keep, 12 or 24 hour clock, language (English or German), opening the file when it's done, and hiding the button.
+Settings → Sunbird → Chat Exporter has the rest: where to save, the largest file to keep, 12 or 24 hour clock, language (English or German), opening the file when it's done, and hiding either button.
 
 ## Good to know
 

@@ -9,6 +9,7 @@ use crate::words::{self, Words as _};
 
 pub const LANGUAGE: &str = "language";
 pub const BUTTON: &str = "button";
+pub const BOX: &str = "box";
 const FOLDER: &str = "folder";
 const OPEN: &str = "open";
 const LARGEST: &str = "largest";
@@ -30,6 +31,8 @@ pub struct Settings {
     pub folder: String,
     pub open: bool,
     pub button: bool,
+    /// The button next to the message box.
+    pub in_box: bool,
     /// In bytes.
     pub largest: u64,
     /// `None` goes by the language.
@@ -54,6 +57,7 @@ impl Settings {
             folder: text(FOLDER),
             open: switch(OPEN, false),
             button: switch(BUTTON, true),
+            in_box: switch(BOX, true),
             largest,
             hours24: match text(CLOCK).as_str() {
                 "12" => Some(false),
@@ -89,6 +93,7 @@ pub fn define() {
         spec(FOLDER, lang.set_folder(), lang.set_folder_about(), Kind::Text(String::new())),
         spec(OPEN, lang.set_open(), "", switch(false)),
         spec(BUTTON, lang.set_button(), lang.set_button_about(), switch(true)),
+        spec(BOX, lang.set_box(), lang.set_box_about(), switch(true)),
         spec(LARGEST, lang.set_largest(), lang.set_largest_about(), Kind::Number(LARGEST_MB)),
         spec(
             CLOCK,

@@ -128,6 +128,8 @@ words! {
     set_open: "Open when finished" | "Nach dem Export öffnen",
     set_button: "Button at the top of the chat" | "Knopf oben im Chat",
     set_button_about: "Without it, export from a channel's menu or with /export." | "Ohne ihn exportierst du über das Kanalmenü oder mit /export.",
+    set_box: "Button next to the message box" | "Knopf neben dem Textfeld",
+    set_box_about: "The chat in a voice channel has no button at the top, only this one." | "Der Chat in einem Sprachkanal hat oben keinen Knopf, nur diesen.",
     set_largest: "Largest file to save, in MB" | "Größte Datei, die gespeichert wird, in MB",
     set_largest_about: "Anything larger stays a link. At most 64." | "Alles Größere bleibt ein Link. Höchstens 64.",
     set_clock: "Clock" | "Uhrzeit",
