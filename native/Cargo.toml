@@ -1,7 +1,9 @@
 [package]
 name = "file-writer"
 description = "Saves transcripts to disk for the Chat Exporter plugin, which can't write files itself"
-version.workspace = true
+# Apart from the plugin's version: it is part of the file's hash, and a new hash makes Sunbird ask
+# for permission again. Raise it only when this library changes.
+version = "1.0.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
