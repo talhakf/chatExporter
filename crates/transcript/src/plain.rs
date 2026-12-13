@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
-use crate::book::{Book, Place};
+use crate::book::Book;
 use crate::facts::{facts, handle};
 use crate::html::system_text;
 use crate::lang::Lang;
@@ -20,10 +20,7 @@ fn moment(message: &Message) -> i64 {
 #[must_use]
 pub fn path(channel: &Channel, book: &Book) -> String {
     let title = book.channel_title(channel);
-    let hash = match channel.place() {
-        Place::Direct | Place::Group | Place::Thread => "",
-        _ => "#",
-    };
+    let hash = channel.place().hash();
     match &book.guild {
         Some(guild) => format!("{} > {hash}{title}", guild.name),
         None => format!("{hash}{title}"),

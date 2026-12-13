@@ -38,6 +38,17 @@ pub enum Place {
     Group,
 }
 
+impl Place {
+    /// What Discord writes before the name: nothing for a voice channel or a conversation.
+    #[must_use]
+    pub const fn hash(self) -> &'static str {
+        match self {
+            Self::Text | Self::News | Self::Forum => "#",
+            Self::Voice | Self::Stage | Self::Thread | Self::Direct | Self::Group => "",
+        }
+    }
+}
+
 impl Channel {
     #[must_use]
     pub const fn place(&self) -> Place {

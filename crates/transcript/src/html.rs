@@ -301,6 +301,14 @@ pub(crate) const fn place_icon(place: Place) -> &'static str {
     }
 }
 
+/// The icon over a chat itself. A voice channel's chat has its own, apart from the channel's.
+const fn chat_icon(place: Place) -> &'static str {
+    match place {
+        Place::Voice | Place::Stage => "chat",
+        _ => place_icon(place),
+    }
+}
+
 impl Page<'_> {
     /// The attribute that points an element at a file.
     pub fn src(&self, url: &str, kind: Kind, name: &str) -> String {
@@ -582,7 +590,7 @@ fn tab_title(book: &Book) -> String {
             Some(parent) => format!("{title} | #{}", parent.name),
             None => title,
         },
-        _ => format!("#{title}"),
+        place => format!("{}{title}", place.hash()),
     };
     match &book.guild {
         Some(guild) => format!("{name} | {}", guild.name),
@@ -644,7 +652,7 @@ impl Page<'_> {
     fn pane_open(&mut self, channel: &Channel, parent: Option<&Channel>) {
         let lang = self.look.clock.lang;
         let title = self.book.channel_title(channel);
-        let icon = Icon(place_icon(channel.place()));
+        let icon = Icon(chat_icon(channel.place()));
         if parent.is_some() {
             put!(self.out, "<section class=\"pane side\" id=\"t{}\">", Esc(&channel.id));
         } else {
@@ -717,9 +725,10 @@ impl Page<'_> {
                 }
             }
             (place, _) => {
-                let welcome = lang.start_title().replace("{name}", &name.to_string());
-                let text = lang.start_text().replace("{name}", &name.to_string());
-                let icon = Icon(place_icon(place));
+                let name = format!("{}{name}", place.hash());
+                let welcome = lang.start_title().replace("{name}", &name);
+                let text = lang.start_text().replace("{name}", &name);
+                let icon = Icon(chat_icon(place));
                 put!(self.out, "<span class=\"start-icon\">{icon}</span><h2>{welcome}</h2><p>{text}</p>");
             }
         }

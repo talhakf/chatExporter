@@ -203,3 +203,15 @@ fn a_direct_message_has_no_server() {
     assert!(!page.contains("Server ID"));
     assert!(page.contains(&format!("<code>{}</code>", sample.messages[0].author.id)));
 }
+
+#[test]
+fn a_voice_channels_chat_has_no_hash() {
+    let mut sample = Sample::load();
+    sample.book.channel.kind = 2;
+    sample.book.channel.name = "lounge".to_owned();
+    let page = whole(&sample, Lang::En, &Online, 100);
+    assert!(page.contains("<title>lounge | "));
+    assert!(page.contains("Welcome to lounge!"));
+    assert!(page.contains("This is the start of the lounge channel."));
+    assert!(page.contains("<span class=\"bar-icon\"><svg class=\"i\" aria-hidden=\"true\"><use href=\"#i-chat\"/>"));
+}
