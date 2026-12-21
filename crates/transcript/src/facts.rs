@@ -54,7 +54,7 @@ pub fn facts(channel: &Channel, book: &Book, lang: Lang) -> Vec<Fact> {
         }
         Place::Thread => {
             if let Some(parent) = parent {
-                add(lang.fact_channel(), &format!("#{}", parent.name), false);
+                add(lang.fact_channel(), &format!("{}{}", parent.place().hash(), parent.name), false);
                 add(lang.fact_channel_id(), &parent.id, true);
             }
             add(lang.fact_thread(), &channel.name, false);
@@ -65,7 +65,7 @@ pub fn facts(channel: &Channel, book: &Book, lang: Lang) -> Vec<Fact> {
             if let Some(parent) = parent {
                 add(lang.fact_category(), &parent.name, false);
             }
-            add(lang.fact_channel(), &format!("#{}", channel.name), false);
+            add(lang.fact_channel(), &format!("{}{}", place.hash(), channel.name), false);
         }
     }
     add(lang.fact_channel_id(), &channel.id, true);

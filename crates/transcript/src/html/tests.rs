@@ -212,6 +212,7 @@ fn a_voice_channels_chat_has_no_hash() {
     let page = whole(&sample, Lang::En, &Online, 100);
     assert!(page.contains("<title>lounge | "));
     assert!(page.contains("Welcome to lounge!"));
+    assert!(page.contains("<dd>lounge</dd>") && !page.contains("<dd>#lounge</dd>"));
     assert!(page.contains("This is the start of the lounge channel."));
     assert!(page.contains("<span class=\"bar-icon\"><svg class=\"i\" aria-hidden=\"true\"><use href=\"#i-chat\"/>"));
 }
