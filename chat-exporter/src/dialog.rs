@@ -7,9 +7,9 @@ use transcript::lang::Lang;
 use transcript::time::days;
 
 use crate::Hook;
-use crate::choice::{Format, Keep, Picked, Settings, Span, THEMES};
+use crate::choice::{Format, Keep, Picked, Span, THEMES};
 use crate::discord::Fail;
-use crate::export::{self, Progress, Range, Report};
+use crate::export::{self, Broken, Progress, Range, Report};
 use crate::exports::sunbird::plugin::ui_handler::Event;
 use crate::sunbird::plugin::ui::{
     Align, Button, ButtonStyle, Checkbox, Component, Dialog, DialogSize, Input, InputStyle, Mounted,
@@ -24,7 +24,7 @@ enum Stage {
     Form(Option<String>),
     Running,
     Done(Report),
-    Failed(Fail),
+    Failed(Broken),
 }
 
 /// The dialog on screen.
@@ -222,22 +222,29 @@ fn body(state: &State, lang: Lang) -> Result<Body, UiError> {
             if report.missed > 0 {
                 body.insert(&line(&words::missed(lang, report.missed), TextStyle::Muted)?, None);
             }
-            body.insert(&line(&report.file.path, TextStyle::Muted)?, None);
-            let buttons = vec![
-                (Hook::Again, lang.again(), Secondary),
-                (Hook::Reveal, lang.reveal(), Secondary),
-                (Hook::Open, lang.open(), Primary),
-            ];
+            body.insert(&line(&report.saved.name, TextStyle::Muted)?, None);
+            let buttons = if report.saved.folder.is_some() {
+                vec![(Hook::Again, lang.again(), Secondary), (Hook::Reveal, lang.reveal(), Primary)]
+            } else {
+                vec![(Hook::Again, lang.again(), Primary)]
+            };
             (body, buttons, None)
         }
-        Stage::Failed(fail) => {
+        Stage::Failed(Broken { fail, left }) => {
             let body = column(Space::Sm)?;
             let title = if *fail == Fail::Stopped { lang.stopped() } else { lang.failed() };
             body.insert(&line(title, TextStyle::Heading)?, None);
             if *fail != Fail::Stopped {
                 body.insert(&line(&fail.text(lang), TextStyle::Body)?, None);
             }
-            (body, vec![(Hook::Cancel, lang.cancel(), Secondary), (Hook::Again, lang.again(), Primary)], None)
+            if let Some(left) = left {
+                body.insert(&line(&format!("{} {}", lang.left(), left.name), TextStyle::Muted)?, None);
+            }
+            let mut buttons = vec![(Hook::Cancel, lang.cancel(), Secondary), (Hook::Again, lang.again(), Primary)];
+            if left.as_ref().is_some_and(|left| left.folder.is_some()) {
+                buttons.insert(1, (Hook::Reveal, lang.reveal(), Secondary));
+            }
+            (body, buttons, None)
         }
     })
 }
@@ -437,16 +444,14 @@ async fn start() {
             if !shown {
                 notify(lang.done(), Some(&summary(&report, lang)), false);
             }
-            if Settings::load().open {
-                let _ = report.file.open();
-            }
             Stage::Done(report)
         }
-        Err(fail) => {
-            if !shown && fail != Fail::Stopped {
-                notify(lang.failed(), Some(&fail.text(lang)), false);
+        Err(Broken { fail: Fail::NoPlace, .. }) => Stage::Form(None),
+        Err(broken) => {
+            if !shown && broken.fail != Fail::Stopped {
+                notify(lang.failed(), Some(&broken.fail.text(lang)), false);
             }
-            Stage::Failed(fail)
+            Stage::Failed(broken)
         }
     };
     if shown {
@@ -481,13 +486,18 @@ fn close() {
     }
 }
 
-fn with_report(act: impl FnOnce(&Report) -> Result<(), Fail>) {
-    let done = STATE.with_borrow(|state| match state.as_ref().map(|state| &state.stage) {
-        Some(Stage::Done(report)) => act(report),
-        _ => Ok(()),
+/// Shows the folder of the export on screen.
+async fn reveal() {
+    let folder = STATE.with_borrow(|state| match state.as_ref().map(|state| &state.stage) {
+        Some(Stage::Done(Report { saved, .. }) | Stage::Failed(Broken { left: Some(saved), .. })) => {
+            saved.folder.clone()
+        }
+        _ => None,
     });
-    if let Err(fail) = done {
-        toast(&fail.text(words::lang()));
+    if let Some(folder) = folder
+        && folder.show().await.is_err()
+    {
+        toast(words::lang().no_folder());
     }
 }
 
@@ -498,8 +508,7 @@ pub async fn on(tag: Hook, event: Event) {
         (Hook::Export, Event::Press) if !running() => start().await,
         (Hook::Stop, Event::Press) => STOP.set(true),
         (Hook::Again, Event::Press) => go(Stage::Form(None)),
-        (Hook::Open, Event::Press) => with_report(|report| report.file.open()),
-        (Hook::Reveal, Event::Press) => with_report(|report| report.file.reveal()),
+        (Hook::Reveal, Event::Press) => reveal().await,
         // These change which fields there are.
         (Hook::Format, Event::Input(id)) => {
             pick(|picked| picked.format = Format::of(&id));

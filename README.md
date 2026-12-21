@@ -2,7 +2,7 @@
 
 A plugin for [Sunbird](https://github.com/sunbird-tools/sunbird) that saves Discord chats as a web page that looks exactly like Discord. It also writes plain text, JSON and CSV.
 
-It runs on Windows, Linux and macOS.
+It runs on Windows, Linux and macOS, and needs Sunbird 0.8.7 or newer.
 
 ## What ends up in the file
 
@@ -20,7 +20,6 @@ The page follows Discord's Light, Ash, Dark and Onyx themes, has a search field,
 
 1. Download `chat-exporter.wasm` from the [latest release](https://github.com/talhakf/chatExporter/releases/latest).
 2. In Discord, go to Settings → Sunbird and install it from the file.
-3. On your first export, Sunbird asks whether Chat Exporter may run native code. Plugins can't write files themselves, so it brings a small library that does only that ([native/](native/)). Allow it and export again.
 
 ## Use
 
@@ -31,7 +30,9 @@ Any of these opens the export window:
 - **Export From Here** in a message's menu, to start at that message
 - `/export`
 
-Pick a format and which messages you want, then press **Export**. You can close the window, the export goes on. Files go to `Downloads/Discord Exports`.
+Pick a format and which messages you want, then press **Export**. You can close the window, the export goes on.
+
+A page with its files next to it goes into a new folder in `exports` in Sunbird's folder, and **Show in Folder** takes you there. For everything else you pick the place yourself. A cancelled export leaves what it had written so far, since plugins can't delete files.
 
 ### Choices
 
@@ -39,11 +40,11 @@ Pick a format and which messages you want, then press **Export**. You can close 
 |---|---|
 | Format | HTML that looks like Discord, text, JSON with Discord's own data, or CSV for spreadsheets |
 | Messages | All, the last day, week or month, the newest N, between two dates, or from one message on |
-| Pictures, videos and files | In a folder next to the page, inside the page as one file, or only linked. Discord's links stop working after about a day. |
+| Pictures, videos and files | Next to the page in a new folder, inside the page as one file, or only linked. Discord's links stop working after about a day. |
 | Theme | Light, Ash, Dark or Onyx. The page can switch later. |
 | Threads | With or without them |
 
-Settings → Sunbird → Chat Exporter has the rest: where to save, the largest file to keep, 12 or 24 hour clock, language (English or German), opening the file when it's done, and hiding either button.
+Settings → Sunbird → Chat Exporter has the rest: the largest file to keep, 12 or 24 hour clock, language (English or German), and hiding either button.
 
 ## Good to know
 
@@ -53,22 +54,19 @@ It reads only what your account can see, through Discord's own connection, and n
 
 ## Build
 
-You need Rust, Node.js, `wasm-opt` from [binaryen](https://github.com/WebAssembly/binaryen), and `plugin-pack`:
+You need Rust, `wasm-opt` from [binaryen](https://github.com/WebAssembly/binaryen), and `plugin-pack`:
 
 ```sh
-cargo install --locked --git https://github.com/sunbird-tools/sunbird --rev 771cf46b92cd22ccdd1e31ce1d4a046fb4559639 plugin-pack
-node scripts/build.mjs --try <Sunbird's folder>
+cargo install --locked --git https://github.com/sunbird-tools/sunbird --rev 8e0c24c295da665348d41b80b45263229f375b1c plugin-pack
+plugin-pack chat-exporter --out dist
 ```
-
-The plugin lands in `dist/`. `--try` also puts the library where Sunbird looks for it, so a build without a release can save files. Sunbird's folder is `%LOCALAPPDATA%\DiscordPhoenix\sunbird` on Windows.
 
 | Folder | What |
 |---|---|
 | `chat-exporter/` | The plugin: its window, settings, and reading from Discord |
 | `crates/transcript/` | Turns messages into HTML, text, JSON and CSV. No Discord needed. |
-| `native/` | Writes the files |
 
-`cargo test -p transcript -p file-writer` runs the tests. `cargo run -p transcript --example showcase -- page.html dark en` writes a page with made-up messages of every kind.
+`cargo test -p transcript` runs the tests. `cargo run -p transcript --example showcase -- page.html dark en` writes a page with made-up messages of every kind.
 
 A tag such as `v1.0.0` builds everything and puts it on a release.
 

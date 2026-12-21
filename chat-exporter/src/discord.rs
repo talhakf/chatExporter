@@ -6,6 +6,7 @@ use serde_json::Value;
 use transcript::lang::Lang;
 
 use crate::sunbird::plugin::discord::{RequestError, get};
+use crate::sunbird::plugin::files::FileError;
 use crate::sunbird::plugin::host::{now, sleep};
 use crate::words::Words as _;
 
@@ -19,23 +20,24 @@ pub enum Fail {
     Offline,
     /// There is nothing in this place to export.
     Empty,
-    /// The user hasn't accepted the file writer yet.
-    NotAllowed,
-    Save(String),
+    /// The user closed the window that asks where the file goes.
+    NoPlace,
+    Save(FileError),
 }
 
 impl Fail {
     pub fn text(&self, lang: Lang) -> String {
         match self {
-            Self::Stopped => lang.stopped().to_owned(),
+            Self::Stopped | Self::NoPlace => lang.stopped().to_owned(),
             Self::NotSignedIn => lang.not_signed_in().to_owned(),
             Self::Status(403) => lang.no_access().to_owned(),
             Self::Status(404) => lang.gone().to_owned(),
             Self::Status(status) => format!("Discord: HTTP {status}"),
             Self::Offline => lang.offline().to_owned(),
             Self::Empty => lang.nothing_here().to_owned(),
-            Self::NotAllowed => lang.not_allowed().to_owned(),
-            Self::Save(reason) => format!("{} {reason}", lang.cant_save()),
+            Self::Save(FileError::AlreadyExists) => lang.name_taken().to_owned(),
+            Self::Save(FileError::Dialog) => lang.no_window().to_owned(),
+            Self::Save(_) => lang.cant_save().to_owned(),
         }
     }
 }

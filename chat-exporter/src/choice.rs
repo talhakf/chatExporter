@@ -10,8 +10,6 @@ use crate::words::{self, Words as _};
 pub const LANGUAGE: &str = "language";
 pub const BUTTON: &str = "button";
 pub const BOX: &str = "box";
-const FOLDER: &str = "folder";
-const OPEN: &str = "open";
 const LARGEST: &str = "largest";
 const CLOCK: &str = "clock";
 
@@ -28,8 +26,6 @@ pub enum Language {
 
 /// Everything on the settings page.
 pub struct Settings {
-    pub folder: String,
-    pub open: bool,
     pub button: bool,
     /// The button next to the message box.
     pub in_box: bool,
@@ -54,8 +50,6 @@ impl Settings {
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "clamped to 64 MB")]
         let largest = (largest.clamp(0.0, LARGEST_MB) * 1_048_576.0) as u64;
         Self {
-            folder: text(FOLDER),
-            open: switch(OPEN, false),
             button: switch(BUTTON, true),
             in_box: switch(BOX, true),
             largest,
@@ -90,8 +84,6 @@ pub fn define() {
     };
     let switch = |default| Kind::Switch(SwitchSpec { default, holds: None });
     settings::define(&[
-        spec(FOLDER, lang.set_folder(), lang.set_folder_about(), Kind::Text(String::new())),
-        spec(OPEN, lang.set_open(), "", switch(false)),
         spec(BUTTON, lang.set_button(), lang.set_button_about(), switch(true)),
         spec(BOX, lang.set_box(), lang.set_box_about(), switch(true)),
         spec(LARGEST, lang.set_largest(), lang.set_largest_about(), Kind::Number(LARGEST_MB)),

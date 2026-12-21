@@ -13,7 +13,7 @@ use transcript::time::{Clock, iso};
 use crate::cache::{self, Known, Raw};
 use crate::choice::{Format, Keep, Picked, Settings};
 use crate::discord::{self, Fail};
-use crate::files::File;
+use crate::files::{File, Saved};
 use crate::media::{Shelf, font_file, fonts};
 use crate::sunbird::plugin::host::{local_offset, now as unix_now};
 use crate::words;
@@ -77,11 +77,25 @@ pub struct Progress {
 /// A finished export.
 #[derive(Clone, Debug)]
 pub struct Report {
-    pub file: File,
+    pub saved: Saved,
     pub messages: u64,
     pub files: u64,
     pub threads: u64,
     pub missed: u64,
+}
+
+/// An export that ended early.
+#[derive(Clone, Debug)]
+pub struct Broken {
+    pub fail: Fail,
+    /// What it wrote until then. Plugins can't delete files.
+    pub left: Option<Saved>,
+}
+
+impl From<Fail> for Broken {
+    fn from(fail: Fail) -> Self {
+        Self { fail, left: None }
+    }
 }
 
 fn id_of(value: &Value) -> u64 {
@@ -177,6 +191,10 @@ impl Found {
     fn id(&self) -> u64 {
         self.thread.id.parse().unwrap_or(0)
     }
+
+    fn is_in(&self, range: Range) -> bool {
+        range.has(self.id()) || range.has(self.last_id)
+    }
 }
 
 /// Every thread of a channel that the user can see, the newest first.
@@ -230,6 +248,37 @@ async fn threads(
     Ok(found)
 }
 
+/// Finds a place's threads, and fails when there is nothing to export. This has to be known before
+/// the first file is made, since it can't be taken back.
+async fn survey(
+    channel: &Channel,
+    range: Range,
+    with_threads: bool,
+    last: &mut HashMap<String, Message>,
+    tick: &dyn Fn() -> Result<(), Fail>,
+) -> Result<Vec<Found>, Fail> {
+    let place = channel.place();
+    let forum = place == Place::Forum;
+    let holds_threads = matches!(place, Place::Text | Place::News | Place::Forum);
+    let mut found = Vec::new();
+    if (with_threads || forum) && holds_threads {
+        found = threads(&channel.id, last, tick).await?;
+    }
+    let empty = if forum {
+        found.retain(|one| one.is_in(range));
+        // For a forum, "the newest 100" means posts.
+        found.truncate(range.newest.unwrap_or(usize::MAX));
+        found.is_empty()
+    } else {
+        tick()?;
+        let path = format!("/channels/{}/messages?limit=1&after={}", channel.id, range.after);
+        let first = discord::value(&path).await?;
+        let written = first.get(0).is_some_and(|message| range.has(id_of(message)));
+        !written && (range.newest.is_some() || !found.iter().any(|one| one.is_in(range)))
+    };
+    if empty { Err(Fail::Empty) } else { Ok(found) }
+}
+
 enum Writer {
     Html(Box<Html>),
     Text(Text),
@@ -259,7 +308,7 @@ pub async fn run(
     picked: &Picked,
     range: Range,
     watch: &dyn Fn(Progress) -> Result<(), Fail>,
-) -> Result<Report, Fail> {
+) -> Result<Report, Broken> {
     let settings = Settings::load();
     watch(Progress::default())?;
     let (book, raw) = cache::book(channel).await?;
@@ -268,7 +317,19 @@ pub async fn run(
     let day = iso(now + i64::from(offset(now)) * 60_000);
     let server = book.guild.as_ref().map(|guild| format!("{} - ", guild.name)).unwrap_or_default();
     let stem = format!("{server}{} - {}", book.title(), &day[..10]);
-    let file = File::begin(&settings.folder, &stem, picked.format.id()).await?;
+    let mut shelf = Shelf::new(
+        if picked.format == Format::Html { picked.keep } else { Keep::Online },
+        settings.largest,
+    );
+    let tick = || watch(Progress::default());
+    let found = survey(&book.channel, range, picked.threads, &mut shelf.last_messages, &tick).await?;
+    let extension = picked.format.id();
+    let file = if shelf.fills_folder() {
+        File::in_folder(&stem, extension)?
+    } else {
+        File::ask(&stem, extension).await?
+    };
+    let saved = file.saved();
     let writer = match picked.format {
         Format::Html => {
             let look = Look { theme: picked.theme(), clock, now, fonts: fonts().await, nonce: nonce(channel) };
@@ -278,32 +339,27 @@ pub async fn run(
         Format::Json => Writer::Json(Json::default()),
         Format::Csv => Writer::Csv(Csv { clock, now }),
     };
-    let keep = if picked.format == Format::Html { picked.keep } else { Keep::Online };
     let mut run = Run {
-        file: file.clone(),
+        file,
         writer,
         book,
         raw,
         known: Known::default(),
-        shelf: Shelf::new(keep, settings.largest),
+        shelf,
         progress: Progress::default(),
         invites: HashSet::new(),
         name_fonts: String::new(),
         watch,
     };
-    let done = run.all(range, picked.threads).await;
-    match done {
+    match run.all(range, picked.threads, found).await {
         Ok(threads) => Ok(Report {
-            file,
+            saved,
             messages: run.progress.messages,
             files: run.shelf.saved,
             threads,
             missed: run.shelf.missed,
         }),
-        Err(fail) => {
-            file.discard();
-            Err(fail)
-        }
+        Err(fail) => Err(Broken { fail, left: Some(saved) }),
     }
 }
 
@@ -327,24 +383,13 @@ impl Run<'_> {
         (self.watch)(Progress { files: self.shelf.saved, ..self.progress })
     }
 
-    async fn all(&mut self, range: Range, with_threads: bool) -> Result<u64, Fail> {
+    async fn all(&mut self, range: Range, with_threads: bool, mut found: Vec<Found>) -> Result<u64, Fail> {
         let channel = self.book.channel.clone();
-        let place = channel.place();
-        let forum = place == Place::Forum;
-        let holds_threads = matches!(place, Place::Text | Place::News | Place::Forum);
-        let mut found = Vec::new();
-        if (with_threads || forum) && holds_threads {
-            let tick = || (self.watch)(self.progress);
-            found = threads(&channel.id, &mut self.shelf.last_messages, &tick).await?;
-        }
+        let forum = channel.place() == Place::Forum;
         self.open(&self.note(range)).await?;
         let mut range = range;
         if forum {
-            found.retain(|one| range.has(one.id()) || range.has(one.last_id));
-            if let Some(newest) = range.newest.take() {
-                // For a forum, "the newest 100" means posts.
-                found.truncate(newest);
-            }
+            range.newest = None;
             self.posts(&found).await?;
         } else {
             let share = if found.is_empty() { 1.0 } else { 0.7 };
@@ -365,12 +410,9 @@ impl Run<'_> {
             if range.newest.take().is_some() {
                 range.after = oldest.map_or(u64::MAX, |id| id.saturating_sub(1));
             }
-            found.retain(|one| range.has(one.id()) || range.has(one.last_id));
+            found.retain(|one| one.is_in(range));
         }
-        if self.progress.messages == 0 && found.is_empty() {
-            return Err(Fail::Empty);
-        }
-        self.end_channel()?;
+        self.end_channel().await?;
         if !with_threads && !forum {
             found.clear();
         }
@@ -387,7 +429,7 @@ impl Run<'_> {
             }
             written += u64::from(self.thread(one, inner, (edge(at), edge(at + 1))).await?);
         }
-        self.close()?;
+        self.close().await?;
         Ok(written)
     }
 
@@ -435,7 +477,7 @@ impl Run<'_> {
     async fn page(&mut self, channel: &Channel, values: &[Value]) -> Result<(), Fail> {
         if let Writer::Json(json) = &mut self.writer {
             let text = json.page(values);
-            return self.file.write(&text);
+            return self.file.write(&text).await;
         }
         let messages: Vec<_> = values.iter().filter_map(|value| Message::deserialize(value).ok()).collect();
         self.known.learn(&messages, &mut self.book).await;
@@ -445,7 +487,7 @@ impl Run<'_> {
             Writer::Csv(csv) => csv.messages(&messages, channel, &self.book),
             Writer::Json(_) => String::new(),
         };
-        self.file.write(&text)
+        self.file.write(&text).await
     }
 
     /// Writes a piece of the page twice: once to learn which files it needs, and again once
@@ -465,7 +507,7 @@ impl Run<'_> {
             self.name_fonts += &style;
         }
         let (watch, progress) = (self.watch, self.progress);
-        self.shelf.stock(wants, sizes, &self.file, &|| watch(progress)).await?;
+        self.shelf.stock(wants, sizes, &mut self.file, &|| watch(progress)).await?;
         Ok(write(html, &self.book, &self.shelf) + &std::mem::take(&mut self.name_fonts))
     }
 
@@ -479,7 +521,7 @@ impl Run<'_> {
         });
         let sizes = files.flat_map(|file| [(file.url.clone(), file.size), (file.proxy_url.clone(), file.size)]);
         let text = self.draw(&sizes.collect(), &|html, book, media| html.page(messages, book, media)).await?;
-        self.file.write(&text)
+        self.file.write(&text).await
     }
 
     async fn learn_invites(&mut self, messages: &[Message]) -> Result<(), Fail> {
@@ -524,8 +566,8 @@ impl Run<'_> {
     async fn open(&mut self, note: &str) -> Result<(), Fail> {
         if matches!(self.writer, Writer::Html(_)) {
             let text = self.draw(&HashMap::new(), &|html, book, media| html.open(book, media, note)).await?;
-            self.file.write(&text)?;
-            return self.shelf.begin(&self.file);
+            self.file.write(&text).await?;
+            return self.shelf.begin(&self.file).await;
         }
         let text = match &mut self.writer {
             Writer::Text(text) => text.head(&self.book.channel, &self.book),
@@ -533,7 +575,7 @@ impl Run<'_> {
             Writer::Csv(_) => Csv::head().to_owned(),
             Writer::Html(_) => return Ok(()),
         };
-        self.file.write(&text)
+        self.file.write(&text).await
     }
 
     /// A forum has no messages of its own, only a list of posts.
@@ -548,18 +590,18 @@ impl Run<'_> {
             let posts: Vec<_> =
                 batch.iter().map(|one| Post { thread: one.thread.clone(), first: one.first.clone() }).collect();
             let text = self.draw(&HashMap::new(), &|html, book, media| html.posts(&posts, book, media)).await?;
-            self.file.write(&text)?;
+            self.file.write(&text).await?;
         }
         Ok(())
     }
 
-    fn end_channel(&mut self) -> Result<(), Fail> {
+    async fn end_channel(&mut self) -> Result<(), Fail> {
         let text = match &mut self.writer {
             Writer::Html(html) => html.end_channel(),
             Writer::Json(json) => json.end_channel().to_owned(),
             Writer::Text(_) | Writer::Csv(_) => return Ok(()),
         };
-        self.file.write(&text)
+        self.file.write(&text).await
     }
 
     /// Writes one thread. False when the user may not read it.
@@ -581,23 +623,23 @@ impl Run<'_> {
             Writer::Json(json) => json.open_thread(&one.raw),
             Writer::Csv(_) => String::new(),
         };
-        self.file.write(&text)?;
+        self.file.write(&text).await?;
         self.channel(&one.thread, range, span, &mut |_| {}).await?;
         let text = match &mut self.writer {
             Writer::Html(html) => html.close_thread(),
             Writer::Json(json) => json.close_thread().to_owned(),
             Writer::Text(_) | Writer::Csv(_) => return Ok(true),
         };
-        self.file.write(&text)?;
+        self.file.write(&text).await?;
         Ok(true)
     }
 
-    fn close(&self) -> Result<(), Fail> {
+    async fn close(&self) -> Result<(), Fail> {
         let text = match &self.writer {
             Writer::Html(html) => html.close(),
             Writer::Json(json) => json.close().to_owned(),
             Writer::Text(_) | Writer::Csv(_) => return Ok(()),
         };
-        self.file.write(&text)
+        self.file.write(&text).await
     }
 }

@@ -46,7 +46,6 @@ pub enum Hook {
     Export,
     Stop,
     Reveal,
-    Open,
     Again,
 }
 
@@ -111,11 +110,12 @@ struct ChatExporter;
 
 #[sunbird_sdk::plugin(
     tags: Hook,
-    grants: [gateway, discord_read, http, native],
+    grants: [gateway, discord_read, http, files],
     description: "Saves chats as HTML that looks exactly like Discord, or as text, JSON or CSV",
     version: "1.1.0",
     author: "talhakf",
     platform: ["windows", "linux", "macos"],
+    min_sunbird: "2026.12.21.2130",
 )]
 impl Plugin for ChatExporter {
     async fn init() -> Result<(), String> {

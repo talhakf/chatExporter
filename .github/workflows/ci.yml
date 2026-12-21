@@ -18,6 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup show
-      - run: cargo test --locked -p transcript -p file-writer
+      - run: cargo test --locked -p transcript
       - if: runner.os == 'Linux'
         run: cargo check --locked -p chat-exporter --target wasm32-unknown-unknown

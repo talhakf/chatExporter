@@ -174,6 +174,11 @@ impl Shelf {
         }
     }
 
+    /// Whether files land next to the page.
+    pub fn fills_folder(&self) -> bool {
+        self.keep == Keep::Folder
+    }
+
     pub const fn dry(&self) -> Dry<'_> {
         Dry { shelf: self, wants: RefCell::new(Vec::new()) }
     }
@@ -205,7 +210,7 @@ impl Shelf {
         &mut self,
         wants: Vec<Want>,
         sizes: &HashMap<String, u64>,
-        file: &File,
+        file: &mut File,
         tick: &dyn Fn() -> Result<(), Fail>,
     ) -> Result<(), Fail> {
         if self.keep == Keep::Online {
@@ -229,7 +234,7 @@ impl Shelf {
             let waits = batch.iter().map(|want| get(want.url.clone()));
             for (want, found) in batch.iter().zip(together(waits).await) {
                 match found.filter(|found| found.bytes.len() as u64 <= self.largest) {
-                    Some(found) => self.put(want, &found, file)?,
+                    Some(found) => self.put(want, &found, file).await?,
                     None => self.leave(want),
                 }
             }
@@ -242,19 +247,18 @@ impl Shelf {
         self.places.insert(want.url.clone(), Src::Link(want.url.clone()));
     }
 
-    fn put(&mut self, want: &Want, found: &Fetched, file: &File) -> Result<(), Fail> {
+    async fn put(&mut self, want: &Want, found: &Fetched, file: &mut File) -> Result<(), Fail> {
         let place = if self.keep == Keep::Inside {
             self.blocks += 1;
             let block = Html::data(self.blocks, &mime(&found.mime, want), &base64::encode(&found.bytes));
             if self.began {
-                file.write(&block)?;
+                file.write(&block).await?;
             } else {
                 self.held += &block;
             }
             Src::Inside(self.blocks)
         } else {
-            let name = file.attach(&name(want, &found.mime), &found.bytes)?;
-            Src::Stored(format!("{}/{}", percent(&file.folder()), percent(&name)))
+            Src::Stored(percent(&file.attach(&name(want, &found.mime), &found.bytes).await?))
         };
         self.saved += 1;
         self.places.insert(want.url.clone(), place);
@@ -262,9 +266,9 @@ impl Shelf {
     }
 
     /// The page's head is on disk, so files can go into its body from now on.
-    pub fn begin(&mut self, file: &File) -> Result<(), Fail> {
+    pub async fn begin(&mut self, file: &File) -> Result<(), Fail> {
         self.began = true;
-        file.write(&std::mem::take(&mut self.held))
+        file.write(&std::mem::take(&mut self.held)).await
     }
 }
 
