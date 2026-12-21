@@ -25,7 +25,7 @@ The page follows Discord's Light, Ash, Dark and Onyx themes, has a search field,
 
 Any of these opens the export window:
 
-- the download button at the top of a chat, or the one next to the message box (the chat in a voice channel only has that one)
+- the download button next to the message box
 - **Export Chat** in a channel's right-click menu
 - **Export From Here** in a message's menu, to start at that message
 - `/export`
@@ -44,7 +44,7 @@ A page with its files next to it goes into a new folder in `exports` in Sunbird'
 | Theme | Light, Ash, Dark or Onyx. The page can switch later. |
 | Threads | With or without them |
 
-Settings → Sunbird → Chat Exporter has the rest: the largest file to keep, 12 or 24 hour clock, language (English or German), and hiding either button.
+Settings → Sunbird → Chat Exporter has the rest: the largest file to keep, 12 or 24 hour clock, language (English or German), and hiding the button.
 
 ## Good to know
 

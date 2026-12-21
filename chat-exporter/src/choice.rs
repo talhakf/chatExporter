@@ -8,8 +8,7 @@ use crate::sunbird::plugin::storage;
 use crate::words::{self, Words as _};
 
 pub const LANGUAGE: &str = "language";
-pub const BUTTON: &str = "button";
-pub const BOX: &str = "box";
+pub const BUTTON: &str = "box";
 const LARGEST: &str = "largest";
 const CLOCK: &str = "clock";
 
@@ -26,9 +25,8 @@ pub enum Language {
 
 /// Everything on the settings page.
 pub struct Settings {
-    pub button: bool,
     /// The button next to the message box.
-    pub in_box: bool,
+    pub button: bool,
     /// In bytes.
     pub largest: u64,
     /// `None` goes by the language.
@@ -51,7 +49,6 @@ impl Settings {
         let largest = (largest.clamp(0.0, LARGEST_MB) * 1_048_576.0) as u64;
         Self {
             button: switch(BUTTON, true),
-            in_box: switch(BOX, true),
             largest,
             hours24: match text(CLOCK).as_str() {
                 "12" => Some(false),
@@ -85,7 +82,6 @@ pub fn define() {
     let switch = |default| Kind::Switch(SwitchSpec { default, holds: None });
     settings::define(&[
         spec(BUTTON, lang.set_button(), lang.set_button_about(), switch(true)),
-        spec(BOX, lang.set_box(), lang.set_box_about(), switch(true)),
         spec(LARGEST, lang.set_largest(), lang.set_largest_about(), Kind::Number(LARGEST_MB)),
         spec(
             CLOCK,
