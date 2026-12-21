@@ -108,7 +108,7 @@ struct ChatExporter;
     tags: Hook,
     grants: [gateway, discord_read, http, files],
     description: "Saves chats as HTML that looks exactly like Discord, or as text, JSON or CSV",
-    version: "1.2.0",
+    version: "1.2.1",
     author: "talhakf",
     platform: ["windows", "linux", "macos"],
     min_sunbird: "2026.12.21.2130",
